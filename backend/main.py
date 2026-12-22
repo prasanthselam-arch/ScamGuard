@@ -59,15 +59,18 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-# Allow the React frontend (Vite dev server) to call this API directly
+# Allow the React frontend on any localhost/127.0.0.1 port (5173, 5174, 4173, etc.)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
         "http://localhost:4173",
         "http://127.0.0.1:4173",
     ],
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

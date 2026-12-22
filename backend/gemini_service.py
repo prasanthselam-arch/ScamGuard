@@ -19,7 +19,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Literal, Optional
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, load_dotenv
 from google import genai
 from google.genai import errors, types
 from pydantic import BaseModel, Field
@@ -32,8 +32,12 @@ load_dotenv(dotenv_path=ENV_PATH)
 
 PLACEHOLDER_KEYS = {
     "",
+    "your_gemini_api_key",
     "your_gemini_api_key_here",
-    "YOUR_GEMINI_API_KEY",
+    "your_real_api_key_here",
+    "your_api_key_here",
+    "your_actual_key",
+    "paste_your_real_key_here",
     "paste-your-api-key-here",
 }
 
@@ -98,20 +102,39 @@ Risk scale:
 - 70 to 100: High"""
 
 
+def _read_env_value(name: str, default: str = "") -> str:
+    """
+    Read a config variable dynamically from backend/.env first, falling back
+    to process environment variables. This ensures edits to backend/.env work
+    immediately without needing a server restart or getting blocked by stale
+    shell variables.
+    """
+    env_file_values = dotenv_values(ENV_PATH) if ENV_PATH.exists() else {}
+    file_val = (env_file_values.get(name) or "").strip().strip('"').strip("'")
+    if file_val and file_val.lower() not in PLACEHOLDER_KEYS:
+        return file_val
+
+    proc_val = os.getenv(name, "").strip().strip('"').strip("'")
+    if proc_val and proc_val.lower() not in PLACEHOLDER_KEYS:
+        return proc_val
+
+    return file_val or proc_val or default
+
+
 def get_gemini_api_key() -> str:
-    """Read GEMINI_API_KEY from the backend environment."""
-    return os.getenv("GEMINI_API_KEY", "").strip()
+    """Read GEMINI_API_KEY dynamically from backend/.env or environment."""
+    key = _read_env_value("GEMINI_API_KEY", "")
+    return "" if key.lower() in PLACEHOLDER_KEYS else key
 
 
 def get_gemini_model() -> str:
     """Read the configured Gemini model name (defaults to gemini-2.5-flash)."""
-    return os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash"
+    return _read_env_value("GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash"
 
 
 def is_gemini_configured() -> bool:
     """Return True if a non-placeholder GEMINI_API_KEY is available."""
-    key = get_gemini_api_key()
-    return key not in PLACEHOLDER_KEYS
+    return bool(get_gemini_api_key())
 
 
 def _score_to_level(score: int) -> str:
@@ -129,7 +152,7 @@ def analyze_message_with_gemini(raw_message: str, channel: str = "SMS/WhatsApp")
     Raises GeminiServiceError with a safe message on missing key or API failure.
     """
     api_key = get_gemini_api_key()
-    if api_key in PLACEHOLDER_KEYS:
+    if not api_key:
         raise GeminiServiceError(
             "GEMINI_API_KEY is not configured in backend/.env yet."
         )
