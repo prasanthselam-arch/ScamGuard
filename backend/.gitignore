@@ -1,0 +1,25 @@
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# Secret environment variables (never commit API keys!)
+.env
+.env.*
+!.env.example
+
+# Keys & private credentials
+*.pem
+*.key
+credentials*.json
+secrets*.json
+
+# Local SQLite database & private scan history
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
